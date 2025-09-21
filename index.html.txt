@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PII Redactor</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+  <div class="container">
+    <h1>PII Redactor</h1>
+    <p class="sub">Upload a PDF. The backend will detect and black‑box PII.</p>
+
+    <form id="uploadForm">
+      <input type="file" id="pdfFile" accept="application/pdf" required />
+      <button type="submit">Redact PDF</button>
+    </form>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000/redact";
+    const form = document.getElementById('uploadForm');
+    const statusEl = document.getElementById('status');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = document.getElementById('pdfFile').files[0];
+      if (!file) {
+        statusEl.textContent = "Please select a PDF.";
+        return;
+      }
+      statusEl.textContent = "Processing… this may take a moment.";
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const resp = await fetch(API_URL, { method: 'POST', body: formData });
+        if (!resp.ok) {
+          const msg = await resp.text();
+          statusEl.textContent = "Error: " + msg;
+          return;
+        }
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'redacted.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        statusEl.textContent = "Done. File downloaded.";
+      } catch (err) {
+        statusEl.textContent = "Error: " + (err?.message || err);
+      }
+    });
+  </script>
+</body>
+</html>
